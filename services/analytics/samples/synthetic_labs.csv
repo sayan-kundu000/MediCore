@@ -1,0 +1,9 @@
+sample_id,test_code,value,unit,ref_low,ref_high
+SYN-LAB-001,2093-3,186.5,mg/dL,125,200
+SYN-LAB-002,2093-3,5.4,mmol/L,3.2,5.2
+SYN-LAB-003,718-7,14.2,g/dL,12.0,17.5
+SYN-LAB-004,2345-7,91.0,mg/dL,70,99
+SYN-LAB-005,6690-2,6.8,10^9/L,4.0,11.0
+SYN-LAB-006,718-7,13.5,mg/dL,12.0,17.5
+SYN-LAB-007,2345-7,bad_value,mg/dL,70,99
+SYN-LAB-008,2093-3,,mg/dL,125,200
