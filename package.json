@@ -1,0 +1,30 @@
+{
+  "name": "medicore-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MediCore — Hospital, Appointment & Patient Care Management Platform (Synthetic Data)",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace apps/api run dev",
+    "dev:web": "npm --workspace apps/web run dev",
+    "build:api": "npm --workspace apps/api run build",
+    "build:web": "npm --workspace apps/web run build",
+    "test:api": "npm --workspace apps/api run test",
+    "test:web": "npm --workspace apps/web run test",
+    "lint:api": "npm --workspace apps/api run lint",
+    "lint:web": "npm --workspace apps/web run lint",
+    "db:migrate": "npm --workspace apps/api run db:migrate",
+    "db:seed": "npm --workspace apps/api run db:seed",
+    "test:e2e": "npx playwright test",
+    "incidents:simulate": "npm --workspace apps/api run incidents:simulate"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  },
+  "dependencies": {
+    "medicore-platform": "file:"
+  }
+}
