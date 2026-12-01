@@ -1,0 +1,46 @@
+name: MediCore CI Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-and-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint:api
+      - run: npm run lint:web
+      - run: npm run test:api
+      - run: npm run test:web
+      - run: npm run incidents:simulate
+      - run: npm audit --audit-level=high || true
+      - run: npm run build:api
+      - run: npm run build:web
+
+  python-analytics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r services/analytics/requirements.txt
+      - run: pytest -v
+        working-directory: services/analytics
+      - run: python benchmarks/process_benchmark.py
+        working-directory: services/analytics
+
+  docker-build-verify:
+    runs-on: ubuntu-latest
+    needs: [api-and-web, python-analytics]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build

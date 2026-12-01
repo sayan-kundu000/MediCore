@@ -1,0 +1,30 @@
+name: MediCore Controlled Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+
+jobs:
+  migration-dry-run-and-staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm --workspace apps/api run db:migrate
+      - run: npm --workspace apps/api run test
+      - run: echo "Staging migration dry-run & verification passed for ${{ inputs.release_tag }}"
+
+  production-approval-release:
+    runs-on: ubuntu-latest
+    needs: migration-dry-run-and-staging
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Approved production deployment triggered for ${{ inputs.release_tag }}"

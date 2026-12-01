@@ -1,0 +1,22 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+      - api
+      - analytics
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/medicore.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/certs:/etc/nginx/certs:ro
+    networks:
+      - medicore_public
+  api:
+    ports: []
+  web:
+    ports: []
+  analytics:
+    ports: []

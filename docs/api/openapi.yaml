@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: MediCore Hospital & Clinical Care Management API
+  version: 1.0.0
+  description: >
+    REST API for synthetic patient registration, role-based access control, consent-gated clinical encounters,
+    prescriptions, laboratory orders, billing, FHIR R4 sandbox exchange, and audit logging.
+servers:
+  - url: http://localhost:4000
+    description: Local Development Express API
+  - url: https://medicore.local
+    description: Production HTTPS Reverse Proxy
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        data: { type: "null" }
+        error:
+          type: object
+          properties:
+            code: { type: string, example: APPOINTMENT_TIME_CONFLICT }
+            message: { type: string }
+        meta:
+          type: object
+          properties:
+            requestId: { type: string }
+            timestamp: { type: string, format: date-time }
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      security: []
+      responses:
+        "200": { description: Service is alive }
+  /ready:
+    get:
+      summary: Readiness probe checking PostgreSQL and FastAPI dependencies
+      security: []
+      responses:
+        "200": { description: Dependencies ready }
+        "503":
+          description: Database dependency unavailable
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /api/v1/auth/login:
+    post:
+      summary: Sign in with synthetic credentials
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: dr.maya@medicore.local }
+                password: { type: string, example: MediCore!2026 }
+      responses:
+        "200": { description: Issued JWT access token and rotating refresh token }
+        "401": { description: Invalid credentials }
+  /api/v1/auth/refresh:
+    post:
+      summary: Rotate refresh token and issue new access token
+      security: []
+      responses:
+        "200": { description: Rotated tokens }
+        "401": { description: Reused or expired refresh token }
+  /api/v1/patients:
+    get:
+      summary: List role-filtered synthetic patients
+      responses:
+        "200": { description: Paginated synthetic patient list }
+    post:
+      summary: Register synthetic patient (Admin/Receptionist)
+      responses:
+        "201": { description: Synthetic patient created with default consent matrix }
+  /api/v1/patients/{id}:
+    get:
+      summary: Read consent-checked patient chart (IDOR & care-relationship enforced)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Role-projected patient details }
+        "403": { description: IDOR, care-relationship, or revoked consent denial }
+  /api/v1/staff/providers/{providerId}/availability:
+    get:
+      summary: Compute time-zone aware available booking slots
+      parameters:
+        - in: path
+          name: providerId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: date
+          schema: { type: string, example: "2027-05-20" }
+      responses:
+        "200": { description: Slot availability list }
+  /api/v1/appointments:
+    get:
+      summary: List permitted appointments
+      responses:
+        "200": { description: Paginated appointments }
+    post:
+      summary: Book appointment with concurrency lock, overlap prevention & Idempotency-Key
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema: { type: string }
+      responses:
+        "201": { description: Appointment booked }
+        "202": { description: Added to waitlist on conflict }
+        "409": { description: Overlapping doctor appointment rejected }
+  /api/v1/appointments/{id}/status:
+    patch:
+      summary: Transition appointment state and auto-promote waitlist on cancellation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: State updated }
+        "409": { description: Invalid workflow state transition }
+  /api/v1/encounters/{id}:
+    get:
+      summary: Read consent-checked clinical encounter with diagnoses, prescriptions & labs
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Encounter bundle }
+        "403": { description: Role or consent blocked }
+  /api/v1/encounters/{id}/prescriptions:
+    post:
+      summary: Issue allergy-checked synthetic prescription
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Prescription created }
+        "422": { description: Synthetic allergy contraindication detected }
+  /api/v1/labs/orders/{id}/result:
+    post:
+      summary: Record unit-validated & patient-matched synthetic lab result
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Lab result verified }
+        "400": { description: Unit validation or patient mismatch error }
+  /api/v1/billing/invoices:
+    get:
+      summary: List permitted synthetic invoices
+      responses:
+        "200": { description: Paginated invoices }
+    post:
+      summary: Issue consent-checked synthetic invoice
+      responses:
+        "201": { description: Invoice issued }
+  /api/v1/consent/patient/{patientId}:
+    get:
+      summary: Read patient consent matrix
+      parameters:
+        - in: path
+          name: patientId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Consent rules }
+    put:
+      summary: Grant or revoke a patient consent scope
+      parameters:
+        - in: path
+          name: patientId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Consent updated and audited }
+  /api/v1/fhir/sync:
+    post:
+      summary: Export synthetic resource to FHIR R4 sandbox (consent enforced)
+      responses:
+        "201": { description: FHIR resource synced }
+        "403": { description: Blocked because FHIR_EXTERNAL_EXPORT consent revoked }
+  /api/v1/audit-logs:
+    get:
+      summary: Query immutable security and access audit trail
+      responses:
+        "200": { description: Paginated audit log records }

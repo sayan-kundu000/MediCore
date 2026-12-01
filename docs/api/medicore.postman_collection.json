@@ -1,0 +1,121 @@
+{
+  "info": {
+    "name": "MediCore Clinical Operations API",
+    "_postman_id": "a7b4c2d1-9000-4111-8222-medicore0001",
+    "description": "Complete Postman collection for MediCore synthetic hospital platform (Auth, Patients, Scheduling, Encounters, Labs, Billing, Consent, FHIR, Analytics, Audit).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "analyticsUrl", "value": "http://localhost:8000" },
+    { "key": "accessToken", "value": "" },
+    { "key": "alexPatientId", "value": "44444444-4444-4444-8444-444444444401" },
+    { "key": "mayaProviderId", "value": "33333333-3333-4333-8333-333333333301" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Readiness",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "GET /ready",
+          "request": { "method": "GET", "url": "{{baseUrl}}/ready" }
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication",
+      "item": [
+        {
+          "name": "POST Login as Dr. Maya Lin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.accessToken) { pm.collectionVariables.set('accessToken', json.data.accessToken); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dr.maya@medicore.local\",\n  \"password\": \"MediCore!2026\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Patients & Consent",
+      "item": [
+        {
+          "name": "GET Permitted Patients",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/patients"
+          }
+        },
+        {
+          "name": "GET Patient Consent Matrix",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/consent/patient/{{alexPatientId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Appointments & Conflict Guard",
+      "item": [
+        {
+          "name": "POST Book Appointment (Idempotent)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "postman-appt-001" }
+            ],
+            "url": "{{baseUrl}}/api/v1/appointments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"{{alexPatientId}}\",\n  \"providerId\": \"{{mayaProviderId}}\",\n  \"startsAt\": \"2027-08-12T14:00:00.000Z\",\n  \"endsAt\": \"2027-08-12T14:30:00.000Z\",\n  \"patientTimezone\": \"America/New_York\",\n  \"reason\": \"Postman Cardiology Follow-up\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. FHIR & FastAPI Analytics",
+      "item": [
+        {
+          "name": "GET FHIR R4 CapabilityStatement",
+          "request": { "method": "GET", "url": "{{baseUrl}}/fhir/R4/metadata" }
+        },
+        {
+          "name": "POST FastAPI Synthetic Lab CSV Processor",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{analyticsUrl}}/api/v1/analytics/datasets/process",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"csvText\": \"sample_id,test_code,value,unit,ref_low,ref_high\\nSYN-1,2093-3,185,mg/dL,125,200\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

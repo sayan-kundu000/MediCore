@@ -1,0 +1,8 @@
+# Assessment 10: Mandatory Review for Access Control & Clinical Data Structures
+* @sayan-kundu000
+/apps/api/src/db/migrations/ @sayan-kundu000
+/apps/api/src/modules/auth/ @sayan-kundu000
+/apps/api/src/modules/consent/ @sayan-kundu000
+/apps/api/src/middleware/ @sayan-kundu000
+/apps/api/src/modules/labs/ @sayan-kundu000
+/apps/api/src/modules/encounters/ @sayan-kundu000

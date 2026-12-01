@@ -1,0 +1,24 @@
+groups:
+  - name: medicore_clinical_ops
+    rules:
+      - alert: MediCoreApiDown
+        expr: up{job="medicore-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MediCore Express API unreachable"
+      - alert: MediCoreHighServerErrors
+        expr: rate(medicore_http_errors_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Elevated 5xx error rate detected on MediCore API"
+      - alert: MediCoreAuthDenialSpike
+        expr: increase(medicore_auth_denied_total[10m]) > 25
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Spike in 403/IDOR authorization denials — inspect audit_logs"

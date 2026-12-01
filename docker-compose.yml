@@ -1,0 +1,109 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medicore
+      POSTGRES_USER: ${POSTGRES_USER:-medicore_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_pg_password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - medicore_private
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medicore_app} -d medicore"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    networks:
+      - medicore_private
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  analytics:
+    build:
+      context: .
+      dockerfile: services/analytics/Dockerfile
+    restart: unless-stopped
+    environment:
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:-dev_only_service_secret_replace_in_production}
+      REQUIRE_SERVICE_SIGNATURE: "true"
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    networks:
+      - medicore_private
+      - medicore_public
+    ports:
+      - "8000:8000"
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      analytics:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      API_PORT: 4000
+      DB_MODE: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-medicore_app}:${POSTGRES_PASSWORD:-change_me_local_pg_password}@postgres:5432/medicore
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379
+      ANALYTICS_BASE_URL: http://analytics:8000
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-replace_with_64_char_random_hex_access_secret_do_not_use_in_prod}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-replace_with_64_char_random_hex_refresh_secret_do_not_use_in_prod}
+      SERVICE_SHARED_SECRET: ${SERVICE_SHARED_SECRET:-dev_only_service_secret_replace_in_production}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    networks:
+      - medicore_private
+      - medicore_public
+    ports:
+      - "4000:4000"
+    security_opt:
+      - no-new-privileges:true
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+      NEXT_PUBLIC_ANALYTICS_URL: ${NEXT_PUBLIC_ANALYTICS_URL:-http://localhost:8000}
+    networks:
+      - medicore_public
+    ports:
+      - "3000:3000"
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  medicore_private:
+    internal: true
+  medicore_public:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
