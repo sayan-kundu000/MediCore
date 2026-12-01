@@ -3,11 +3,15 @@ from __future__ import annotations
 import hmac
 import hashlib
 import os
+from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 from app.processor import (
     OPERATIONAL_DISCLAIMER,
